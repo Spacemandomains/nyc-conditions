@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isValidToken } from "@/lib/token-store";
 import { paymentRequiredResponse } from "@/lib/payment-challenge";
+import { logPayment } from "@/lib/payment-log";
 import { TOOL_INPUT_SCHEMAS, bazaarOutputSchemaFor, bazaarSchemaFor } from "@/lib/tool-schemas";
 import { UpstreamError, fetchToolData } from "@/lib/sources";
 import { stripe } from "@/lib/stripe";
@@ -233,6 +234,7 @@ export async function POST(req: NextRequest) {
           });
         }
         settlementHeader = outcome.settlementHeader;
+        await logPayment(req.headers, toolName, cost / 100, outcome.payer);
       } else {
         // Rail 2: prepaid Stripe balance (X-MCP-Account / api_key).
         if (!auth) {

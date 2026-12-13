@@ -8,6 +8,8 @@
 
 import { X402_ENABLED, buildPaymentRequiredHeader, readPaymentHeader, settleFromHeader } from "./x402";
 import { x402ChallengeFor } from "./x402-catalog";
+import { TOOL_PRICES } from "./payment-challenge";
+import { logPayment } from "./payment-log";
 
 export type X402Gate =
   | { ok: true; paid: boolean; headers: Record<string, string> }
@@ -39,5 +41,6 @@ export async function settleX402(req: Request, toolName: string): Promise<X402Ga
     };
   }
 
+  await logPayment(req.headers, toolName, TOOL_PRICES[toolName] ?? 0, outcome.payer);
   return { ok: true, paid: true, headers: { "X-PAYMENT-RESPONSE": outcome.settlementHeader } };
 }

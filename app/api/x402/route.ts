@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { TOOL_PRICES } from "@/lib/payment-challenge";
+import { logPayment } from "@/lib/payment-log";
 import { X402_ENABLED, buildPaymentRequiredHeader, readPaymentHeader, settleFromHeader } from "@/lib/x402";
 import { buildX402Catalog, x402ChallengeFor } from "@/lib/x402-catalog";
 
@@ -73,6 +74,8 @@ async function handlePayableResource(req: NextRequest, tool: string) {
       },
     });
   }
+
+  await logPayment(req.headers, tool, TOOL_PRICES[tool], outcome.payer);
 
   return NextResponse.json(
     {
