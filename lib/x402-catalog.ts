@@ -10,12 +10,12 @@ import { X402_ENABLED, buildX402Challenge, facilitatorInfo, type X402Challenge }
 const SERVER_URL = (process.env.SERVER_URL ?? "https://nyc-conditions.vercel.app").replace(/\/+$/, "");
 
 export const TOOL_DESCRIPTIONS: Record<string, string> = {
-  get_weather: "5-day New York City forecast, UV index, wind, sunrise/sunset.",
-  get_surf_conditions: "Wave height, period, direction + 3-day surf forecast.",
-  get_ocean_safety: "Box jellyfish, rip currents, NOAA marine alerts.",
-  get_full_briefing: "All five data sources combined — best value.",
-  search_restaurants: "Find restaurants by location, cuisine, price, open-now.",
-  get_restaurant_details: "Full hours, reviews, photos for a restaurant.",
+  get_weather: "New York City weather conditions today: current temperature (°F), conditions, wind speed and direction, humidity, UV index, sunrise and sunset for Manhattan, Brooklyn, Queens, the Bronx or Staten Island, plus a 5-day forecast with daily conditions, high/low, max UV and precipitation probability. For trip, commute and outdoor planning. Pay per call in USDC on Base — no API key, no account.",
+  get_surf_conditions: "New York City surf conditions today: wave height range (ft), swell direction and period, water temperature, wind speed and direction, and a surf rating for Manhattan, Brooklyn, Queens, the Bronx or Staten Island, plus a 3-day forecast of max wave height and swell period. For deciding whether a surf session is worth the trip to the beach. Pay per call in USDC on Base — no API key, no account.",
+  get_ocean_safety: "New York City beach and ocean safety today: hazard level, rip current risk, swimming guidance, active alerts affecting the borough, and current wave height, period, direction and water temperature, with a reference beach (Rockaway, Coney Island, Orchard or Midland) for Manhattan, Brooklyn, Queens, the Bronx or Staten Island. For deciding whether it is safe to swim. Pay per call in USDC on Base — no API key, no account.",
+  get_full_briefing: "New York City conditions briefing today: one call returns a plain-language summary plus weather, surf, ocean safety and sun times (sunrise, sunset, solar noon, golden hour, day length) for Manhattan, Brooklyn, Queens, the Bronx or Staten Island, with any unavailable section named. For planning a beach day or a full day out in one request instead of four. Pay per call in USDC on Base — no API key, no account.",
+  search_restaurants: "Find restaurants in New York City: search by neighborhood or location with optional cuisine, price range ($–$$$$) and open-now filter, returning up to 10 places with name, cuisine, address, rating, review count, price range, open-now status and place_id. For picking where to eat in Williamsburg, Astoria, Harlem or any other NYC neighborhood. Pay per call in USDC on Base — no API key, no account.",
+  get_restaurant_details: "New York City restaurant details: for a place_id from restaurant search, returns name, cuisine, address, phone, website, weekly opening hours, rating, review count, price range and whether reservations are accepted. For checking hours and contact details before booking a table or heading out. Pay per call in USDC on Base — no API key, no account.",
 };
 
 // Canonical payable resource for a tool: its live /gpt/* endpoint, which
