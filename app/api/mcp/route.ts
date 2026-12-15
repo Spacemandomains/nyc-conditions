@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isValidToken } from "@/lib/token-store";
+import { SERVICE_NAME, TOOL_TAGS } from "@/lib/discovery";
 import { paymentRequiredResponse } from "@/lib/payment-challenge";
 import { logPayment } from "@/lib/payment-log";
 import { TOOL_INPUT_SCHEMAS, bazaarOutputSchemaFor, bazaarSchemaFor } from "@/lib/tool-schemas";
@@ -219,6 +220,8 @@ export async function POST(req: NextRequest) {
       if (X402_ENABLED && paymentHeader) {
         const challenge = buildX402Challenge({
           priceUsd: cost / 100,
+          serviceName: SERVICE_NAME,
+          tags: TOOL_TAGS[toolName] ?? [],
           resource: `${SERVER_URL}/api/mcp`,
           description: `NYC Conditions tool: ${toolName} ($${(cost / 100).toFixed(2)} per call).`,
           bazaarInfo: bazaarOutputSchemaFor(toolName, "POST"),

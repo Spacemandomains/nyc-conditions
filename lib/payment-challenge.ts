@@ -5,6 +5,7 @@ import {
   facilitatorInfo,
   type X402Challenge,
 } from "./x402";
+import { SERVICE_NAME, TOOL_TAGS } from "./discovery";
 import { TOOL_GPT_ENDPOINTS, bazaarOutputSchemaFor, bazaarSchemaFor } from "./tool-schemas";
 
 const PAYMENT_REALM = process.env.PAYMENT_REALM ?? "nyc-conditions.vercel.app";
@@ -116,6 +117,8 @@ function x402ChallengeForTool(toolName: string, costUsd: number, resourceUrl?: s
   const gptPath = TOOL_GPT_ENDPOINTS[toolName];
   return buildX402Challenge({
     priceUsd: costUsd,
+    serviceName: SERVICE_NAME,
+    tags: TOOL_TAGS[toolName] ?? [],
     resource: resourceUrl ?? (gptPath ? `${SERVER_URL}${gptPath}` : `${SERVER_URL}/api/mcp`),
     description: description ?? `NYC Conditions tool: ${toolName} ($${costUsd.toFixed(2)} per call).`,
     // x402 v2 puts IO schemas in extensions.bazaar (info = typed HTTP request

@@ -14,7 +14,9 @@
 // "x402 v1 response detected — migrate to v2 spec"):
 //   - accepts[].amount        — token atomic units (v1 called it maxAmountRequired)
 //   - accepts[].network       — CAIP-2 identifier (e.g. "eip155:8453"), not "base"
-//   - resource {url,description,mimeType} — top-level object (v1 kept these inside each accept)
+//   - resource {url,description,mimeType,serviceName,tags} — top-level object
+//     (v1 kept these inside each accept); serviceName + tags are what Bazaar
+//     search indexes, so every challenge must declare them
 //   - extensions.bazaar.{info,schema}     — input/output schemas (v1 used accepts[].outputSchema)
 
 export type X402Network = "base" | "base-sepolia";
@@ -83,6 +85,9 @@ export interface X402ResourceInfo {
   url: string;
   description: string;
   mimeType: string;
+  // Bazaar discovery identity + buyer search phrases (CDP keeps max 5 tags).
+  serviceName?: string;
+  tags?: string[];
 }
 
 // Everything needed to issue (and later settle against) one 402 challenge.
@@ -133,6 +138,8 @@ export function buildX402Challenge(opts: {
   resource: string;
   description: string;
   mimeType?: string;
+  serviceName?: string;
+  tags?: string[];
   bazaarInfo?: { input: unknown; output?: unknown };
   bazaarSchema?: Record<string, unknown>;
 }): X402Challenge {
@@ -142,6 +149,8 @@ export function buildX402Challenge(opts: {
       url: opts.resource,
       description: opts.description,
       mimeType: opts.mimeType ?? "application/json",
+      ...(opts.serviceName ? { serviceName: opts.serviceName } : {}),
+      ...(opts.tags?.length ? { tags: opts.tags.slice(0, 5) } : {}),
     },
     ...(opts.bazaarInfo ? { bazaarInfo: opts.bazaarInfo } : {}),
     ...(opts.bazaarSchema ? { bazaarSchema: opts.bazaarSchema } : {}),

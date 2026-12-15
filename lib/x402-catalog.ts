@@ -3,6 +3,7 @@
 // (e.g. AgentCash, x402scan, the Coinbase x402 Bazaar) see identical data at
 // either conventional path.
 
+import { SERVICE_NAME, TOOL_TAGS } from "./discovery";
 import { TOOL_PRICES } from "./payment-challenge";
 import { TOOL_GPT_ENDPOINTS, bazaarOutputSchemaFor, bazaarSchemaFor } from "./tool-schemas";
 import { X402_ENABLED, buildX402Challenge, facilitatorInfo, type X402Challenge } from "./x402";
@@ -35,6 +36,8 @@ export function x402ChallengeFor(tool: string, resourceUrl?: string, method: "GE
   return buildX402Challenge({
     priceUsd: TOOL_PRICES[tool],
     resource: resourceUrl ?? x402ResourceUrl(tool),
+    serviceName: SERVICE_NAME,
+    tags: TOOL_TAGS[tool] ?? [],
     description: TOOL_DESCRIPTIONS[tool] ?? `NYC Conditions tool: ${tool}.`,
     bazaarInfo: bazaarOutputSchemaFor(tool, method),
     bazaarSchema: bazaarSchemaFor(tool, method),
@@ -49,7 +52,7 @@ export function buildX402Catalog() {
     // `resources` array of plain endpoint URLs. Richer per-tool metadata
     // (prices, accepts, schemas) lives under `tools` below.
     version: 2,
-    service: "NYC Conditions",
+    service: SERVICE_NAME,
     mcp_endpoint: `${SERVER_URL}/api/mcp`,
     x402: facilitatorInfo(),
     enabled: X402_ENABLED,
@@ -61,6 +64,8 @@ export function buildX402Catalog() {
         endpoint: x402ResourceUrl(t),
         priceUsd: TOOL_PRICES[t],
         description: TOOL_DESCRIPTIONS[t] ?? null,
+        serviceName: SERVICE_NAME,
+        tags: TOOL_TAGS[t] ?? [],
         accepts: challenge ? challenge.accepts : [],
         ...(challenge ? { resource: challenge.resource } : {}),
       };
