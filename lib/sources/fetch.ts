@@ -2,7 +2,7 @@
 // error type routes can turn into a 502.
 //
 // The cache is per lambda instance and deliberately small — upstreams update on
-// their own cadence (Open-Meteo hourly, NDBC ~30 min, USGS only on a new
+// their own cadence (WeatherAPI/NWS hourly, NDBC ~30 min, USGS only on a new
 // notice), so refetching per request buys nothing but latency.
 
 export class UpstreamError extends Error {

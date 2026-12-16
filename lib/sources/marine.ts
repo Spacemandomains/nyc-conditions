@@ -1,14 +1,16 @@
-// Ocean conditions from two NOAA sources, neither of which needs a key:
+// Ocean conditions:
 //   - NDBC realtime2 buoy observations — actual measured swell, ~30 min cadence
 //   - NWS api.weather.gov active alerts — official surf/marine warnings
-// Open-Meteo's wave model backs the buoy up when a station drops out.
+//   - WeatherAPI.com Marine — modelled swell backing the buoy up when a
+//     station drops out (only when WEATHERAPI_API_KEY is set and under cap)
 
 import { UpstreamError, cached, fetchJson, fetchText } from "./fetch";
+import { weatherApiKey } from "./weather";
 import type { IslandProfile } from "./islands";
 
 const NDBC = "NOAA NDBC";
 const NWS = "NOAA NWS";
-const MARINE_MODEL = "Open-Meteo Marine";
+const MARINE_MODEL = "WeatherAPI.com Marine";
 
 const M_TO_FT = 3.28084;
 
@@ -68,37 +70,94 @@ async function buoyReading(profile: IslandProfile): Promise<SwellReading | null>
   return ageHours > STALE_AFTER_HOURS ? null : reading;
 }
 
-interface MarineModel {
-  current?: {
-    time: string;
-    wave_height?: number;
-    wave_period?: number;
-    wave_direction?: number;
-    swell_wave_height?: number;
-    swell_wave_period?: number;
+// WeatherAPI Marine hourly fields; some arrive as strings, so coerce.
+interface MarineHour {
+  time_epoch?: number;
+  sig_ht_mt?: number | string;
+  swell_ht_mt?: number | string;
+  swell_period_secs?: number | string;
+  swell_dir?: number | string;
+  water_temp_c?: number | string;
+}
+
+interface MarineResponse {
+  forecast?: {
+    forecastday?: Array<{ date: string; hour?: MarineHour[] }>;
   };
+}
+
+const num = (v: number | string | undefined): number | null => {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+// One cached marine load shared by the buoy fallback and the surf daily
+// outlook, so both together cost at most one WeatherAPI call per 1800s.
+function loadMarine(profile: IslandProfile): Promise<MarineResponse> {
+  const { lat, lon } = profile.marine;
+  return cached(`marine:weatherapi:${lat},${lon}`, 1800, () => {
+    const key = weatherApiKey();
+    if (!key) {
+      throw new UpstreamError(MARINE_MODEL, "no WEATHERAPI_API_KEY set or monthly cap reached");
+    }
+    const url =
+      `https://api.weatherapi.com/v1/marine.json?key=${encodeURIComponent(key)}` +
+      `&q=${lat},${lon}&days=3`;
+    return fetchJson<MarineResponse>(MARINE_MODEL, url);
+  });
 }
 
 async function modelReading(profile: IslandProfile): Promise<SwellReading> {
   const { lat, lon } = profile.marine;
-  const url =
-    `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}` +
-    `&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_period` +
-    `&length_unit=imperial&timezone=America%2FNew_York`;
+  const data = await loadMarine(profile);
+  const hours = data.forecast?.forecastday?.[0]?.hour ?? [];
+  const now = Date.now() / 1000;
+  const hour = hours
+    .filter((h) => num(h.sig_ht_mt ?? h.swell_ht_mt) != null)
+    .sort((a, b) => Math.abs((a.time_epoch ?? 0) - now) - Math.abs((b.time_epoch ?? 0) - now))[0];
+  const sigHtMt = hour ? num(hour.sig_ht_mt ?? hour.swell_ht_mt) : null;
+  if (!hour || sigHtMt == null) throw new UpstreamError(MARINE_MODEL, "no current wave data returned");
 
-  const data = await cached(`marine:${lat},${lon}`, 900, () => fetchJson<MarineModel>(MARINE_MODEL, url));
-  const c = data.current;
-  if (!c || c.wave_height == null) throw new UpstreamError(MARINE_MODEL, "no current wave data returned");
-
+  const waterTempC = num(hour.water_temp_c);
   return {
-    wave_height_ft: Number(c.wave_height.toFixed(1)),
-    dominant_period_s: Number((c.swell_wave_period ?? c.wave_period ?? 0).toFixed(1)),
-    mean_direction_deg: c.wave_direction ?? null,
-    water_temp_f: null,
-    observed_at: new Date(c.time).toISOString(),
+    wave_height_ft: Number((sigHtMt * M_TO_FT).toFixed(1)),
+    dominant_period_s: Number((num(hour.swell_period_secs) ?? 0).toFixed(1)),
+    mean_direction_deg: num(hour.swell_dir),
+    water_temp_f: waterTempC == null ? null : Number((waterTempC * 9 / 5 + 32).toFixed(1)),
+    observed_at: hour.time_epoch ? new Date(hour.time_epoch * 1000).toISOString() : new Date().toISOString(),
     station: `model ${lat},${lon}`,
     source: MARINE_MODEL,
   };
+}
+
+export interface MarineForecastDay {
+  date: string;
+  wave_height_max_ft: number | null;
+  swell_period_s: number | null;
+}
+
+/** Daily modelled outlook for surf conditions: max significant height per
+ *  day and the swell period at that hour. Throws when marine is unavailable
+ *  (no key / cap / upstream error) so callers can omit the outlook. */
+export async function getMarineDaily(profile: IslandProfile): Promise<MarineForecastDay[]> {
+  const data = await loadMarine(profile);
+  return (data.forecast?.forecastday ?? []).map((day) => {
+    let best: MarineHour | null = null;
+    let bestHt: number | null = null;
+    for (const hour of day.hour ?? []) {
+      const ht = num(hour.sig_ht_mt ?? hour.swell_ht_mt);
+      if (ht != null && (bestHt == null || ht > bestHt)) {
+        best = hour;
+        bestHt = ht;
+      }
+    }
+    return {
+      date: day.date,
+      wave_height_max_ft: bestHt == null ? null : Number((bestHt * M_TO_FT).toFixed(1)),
+      swell_period_s: best ? num(best.swell_period_secs) : null,
+    };
+  });
 }
 
 // Measured beats modelled; the model is the fallback when a buoy is down or stale.
@@ -143,7 +202,7 @@ interface NwsResponse {
 }
 
 // Active NWS alerts for the service area, narrowed to one location by matching the alert's
-// areaDesc against that island's place names.
+// areaDesc against that location's place names.
 export async function getAlerts(profile: IslandProfile): Promise<NwsAlert[]> {
   const data = await cached("nws:ny", 300, () =>
     fetchJson<NwsResponse>(NWS, "https://api.weather.gov/alerts/active?area=NY"),

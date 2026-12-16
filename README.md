@@ -5,7 +5,7 @@
 
   Real-time surf conditions, trail status, volcano activity, ocean safety alerts, hyperlocal weather, and restaurant discovery for all Hawaiian islands — built for AI agents.
 
-  Powered by NOAA, USGS Hawaiian Volcano Observatory, NPS, Open-Meteo, and Google Places.
+  Powered by NOAA, USGS Hawaiian Volcano Observatory, NPS, WeatherAPI.com, NOAA NWS, and Google Places.
 
   ---
 
@@ -115,8 +115,8 @@
 
   | Tool | Upstream | Key required |
   |---|---|---|
-  | `get_weather`, `get_sun_times` | Open-Meteo forecast | no |
-  | `get_surf_conditions` | NOAA NDBC buoys + Open-Meteo Marine | no |
+  | `get_weather`, `get_sun_times` | WeatherAPI.com forecast, NOAA NWS fallback | `WEATHERAPI_API_KEY` (optional; NWS-only without it) |
+  | `get_surf_conditions` | NOAA NDBC buoys + WeatherAPI.com Marine | `WEATHERAPI_API_KEY` (optional; buoy-only without it) |
   | `get_ocean_safety` | NOAA NWS active alerts + NDBC | no |
   | `get_volcano_status` | USGS HVO (HANS) | no |
   | `get_trail_status` | National Park Service alerts | `NPS_API_KEY` |
@@ -128,7 +128,7 @@
 
   - **Surf** uses the reporting NDBC buoy nearest each island (51201 Waimea,
     51202 Mokapu, 51205 Pauwela, 51206 Hilo, 51208 Hanalei) and falls back to
-    the Open-Meteo wave model when a buoy is down or its last report is stale.
+    the WeatherAPI.com Marine wave model when a buoy is down or its last report is stale.
     Heights are open-ocean significant wave height, not Hawaiian-scale faces.
   - **Ocean safety** reports official NWS alerts plus measured swell. Beach flag
     colours and lifeguard staffing are posted on-site by county ocean safety

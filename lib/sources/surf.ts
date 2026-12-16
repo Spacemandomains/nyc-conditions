@@ -1,11 +1,12 @@
 // Surf conditions: measured buoy swell plus the modelled short-range outlook,
 // with the wind that decides whether that swell is actually surfable.
 
-import { getSwell, compassPoint } from "./marine";
-import { cached, fetchJson, UpstreamError } from "./fetch";
+import { getSwell, getMarineDaily, compassPoint } from "./marine";
+import { getWindNow } from "./weather";
+import { UpstreamError } from "./fetch";
 import type { IslandProfile } from "./islands";
 
-const MODEL = "Open-Meteo Marine";
+const MARINE_MODEL = "WeatherAPI.com Marine";
 
 export interface SurfForecastDay {
   date: string;
@@ -30,14 +31,6 @@ export interface SurfConditions {
   updated_at: string;
 }
 
-interface MarineDaily {
-  daily?: { time: string[]; wave_height_max?: number[]; swell_wave_period_max?: number[] };
-}
-
-interface WindNow {
-  current?: { wind_speed_10m?: number; wind_direction_10m?: number };
-}
-
 // Long-period groundswell is what produces quality surf; short-period windswell
 // of the same height is not equivalent, so period drives the rating alongside
 // size, and onshore wind pulls it back down.
@@ -52,36 +45,23 @@ function rate(heightFt: number, periodS: number, windMph: number | null): string
 }
 
 export async function getSurfConditions(island: string, profile: IslandProfile): Promise<SurfConditions> {
-  const { lat, lon } = profile.marine;
-
   const [swell, daily, wind] = await Promise.all([
     getSwell(profile),
-    cached(`marine:daily:${lat},${lon}`, 1800, () =>
-      fetchJson<MarineDaily>(
-        MODEL,
-        `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}` +
-          `&daily=wave_height_max,swell_wave_period_max&length_unit=imperial&timezone=America%2FNew_York&forecast_days=3`,
-      ),
-    ).catch(() => null),
-    cached(`wind:${profile.lat},${profile.lon}`, 900, () =>
-      fetchJson<WindNow>(
-        "Open-Meteo",
-        `https://api.open-meteo.com/v1/forecast?latitude=${profile.lat}&longitude=${profile.lon}` +
-          `&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=mph&timezone=America%2FNew_York`,
-      ),
-    ).catch(() => null),
+    // Modelled outlook and wind are enrichments: omit them rather than fail
+    // the whole response when WeatherAPI/NWS is unavailable.
+    getMarineDaily(profile).catch(() => null),
+    getWindNow(profile),
   ]);
 
   if (!swell) throw new UpstreamError("surf", "no swell reading available from buoy or model");
 
-  const windMph = wind?.current?.wind_speed_10m ?? null;
+  const windMph = wind.speed_mph;
   const h = swell.wave_height_ft;
+  const forecast: SurfForecastDay[] = daily ?? [];
 
-  const forecast: SurfForecastDay[] = (daily?.daily?.time ?? []).map((date, i) => ({
-    date,
-    wave_height_max_ft: daily?.daily?.wave_height_max?.[i] ?? null,
-    swell_period_s: daily?.daily?.swell_wave_period_max?.[i] ?? null,
-  }));
+  const sources = [swell.source];
+  if (forecast.length && !sources.includes(MARINE_MODEL)) sources.push(MARINE_MODEL);
+  if (wind.source && windMph != null && !sources.includes(wind.source)) sources.push(wind.source);
 
   return {
     island,
@@ -96,13 +76,13 @@ export async function getSurfConditions(island: string, profile: IslandProfile):
     water_temp_f: swell.water_temp_f,
     wind: {
       speed_mph: windMph == null ? null : Number(windMph.toFixed(1)),
-      direction: compassPoint(wind?.current?.wind_direction_10m ?? null),
+      direction: compassPoint(wind.direction_deg),
     },
     rating: rate(h, swell.dominant_period_s, windMph),
     forecast,
     station: swell.station,
     observed_at: swell.observed_at,
-    sources: [swell.source, MODEL],
+    sources,
     updated_at: new Date().toISOString(),
   };
 }
