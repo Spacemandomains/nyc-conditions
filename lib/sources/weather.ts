@@ -24,7 +24,7 @@ let poolCount = 0;
  * or null when no key is set or the cap is reached (caller falls back).
  */
 export function weatherApiKey(): string | null {
-  const key = process.env.WEATHERAPI_API_KEY?.trim();
+  const key = (process.env.WEATHERAPI_API_KEY ?? process.env.WEATHERAPI_KEY)?.trim();
   if (!key) return null;
   const cap = Number(process.env.WEATHERAPI_MONTHLY_CAP ?? 90000);
   if (!Number.isFinite(cap) || cap <= 0) return null;
